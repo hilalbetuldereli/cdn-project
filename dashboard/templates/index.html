@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini CDN Simulation Dashboard</title>
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: #151e33;
+            --border-color: #24335c;
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --warning: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            padding: 2rem;
+            min-height: 100vh;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .logo h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(to right, #818cf8, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 0.2rem;
+        }
+
+        .status-bar {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .node-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background-color: var(--card-bg);
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            border: 1px solid var(--border-color);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-dot.online {
+            background-color: var(--success);
+            box-shadow: 0 0 8px var(--success);
+        }
+
+        .status-dot.offline {
+            background-color: var(--danger);
+            box-shadow: 0 0 8px var(--danger);
+        }
+
+        /* Dashboard Grid Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .card:hover {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1.2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+        }
+
+        /* Control Panel Styles */
+        .control-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .control-group select, .control-group input {
+            width: 100%;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .control-group select:focus, .control-group input:focus {
+            border-color: var(--primary);
+        }
+
+        .btn {
+            display: block;
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        /* Metrics Grid */
+        .metrics-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.25rem;
+            text-align: center;
+        }
+
+        .metric-val {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-top: 0.5rem;
+            color: var(--primary);
+        }
+
+        .metric-val.hit { color: var(--success); }
+        .metric-val.miss { color: var(--warning); }
+        .metric-val.danger { color: var(--danger); }
+
+        .metric-lbl {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Server Nodes Grid */
+        .nodes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .node-info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+            font-size: 0.9rem;
+        }
+
+        .node-info-row span:first-child {
+            color: var(--text-secondary);
+        }
+
+        .node-info-row span:last-child {
+            font-weight: 600;
+        }
+
+        .cache-items-container {
+            margin-top: 1rem;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+        }
+
+        .cache-title {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+        }
+
+        .cache-list {
+            list-style: none;
+        }
+
+        .cache-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.4rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.85rem;
+        }
+
+        .cache-item:last-child {
+            border-bottom: none;
+        }
+
+        .badge {
+            background-color: var(--border-color);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge.hit {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .badge.miss {
+            background-color: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <h1>Mini CDN Control Center</h1>
+            <p>Live Dashboard & Real-Time CDN Analytics</p>
+        </div>
+        <div class="status-bar">
+            <div class="node-status">
+                <span id="dot-origin" class="status-dot offline"></span> Origin (5050)
+            </div>
+            <div class="node-status">
+                <span id="dot-lb" class="status-dot offline"></span> Load Balancer (8000)
+            </div>
+            <div class="node-status">
+                <span id="dot-edge1" class="status-dot offline"></span> Edge 1 (5001)
+            </div>
+            <div class="node-status">
+                <span id="dot-edge2" class="status-dot offline"></span> Edge 2 (5002)
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-grid">
+        <!-- Sidebar Controls -->
+        <aside class="card">
+            <div class="card-title">CDN Settings</div>
+            
+            <div class="control-group">
+                <label for="policy-select">Cache Eviction Policy</label>
+                <select id="policy-select">
+                    <option value="lru">LRU (Least Recently Used)</option>
+                    <option value="fifo">FIFO (First In First Out)</option>
+                    <option value="popularity">Popularity-Based Smart Cache</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="capacity-input">Cache Capacity (Max Files)</label>
+                <input type="number" id="capacity-input" min="1" max="10" value="2">
+            </div>
+
+            <div class="control-group">
+                <label for="strategy-select">Load Balancing Strategy</label>
+                <select id="strategy-select">
+                    <option value="round_robin">Round Robin</option>
+                    <option value="least_loaded">Least Loaded</option>
+                </select>
+            </div>
+
+            <button class="btn" id="save-config-btn">Apply Configuration</button>
+            <button class="btn" id="trigger-traffic-btn" style="margin-top: 0.75rem; background-color: var(--info);">Simulate Traffic</button>
+            <button class="btn" id="reset-stats-btn" style="margin-top: 0.75rem; background-color: var(--danger);">Reset Metrics</button>
+        </aside>
+
+        <!-- Main Dashboard View -->
+        <main>
+            <!-- Aggregated Metrics -->
+            <div class="metrics-summary">
+                <div class="metric-card">
+                    <div class="metric-lbl">Total Requests</div>
+                    <div class="metric-val" id="metric-total-requests">0</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-lbl">Cache Hit Ratio</div>
+                    <div class="metric-val hit" id="metric-hit-ratio">0.0%</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-lbl">Cache Hits</div>
+                    <div class="metric-val hit" id="metric-hits">0</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-lbl">Cache Misses</div>
+                    <div class="metric-val miss" id="metric-misses">0</div>
+                </div>
+            </div>
+
+            <!-- Server Node Details -->
+            <div class="nodes-grid">
+                <!-- Origin Server Details -->
+                <div class="card">
+                    <div class="card-title">Origin Server <span class="badge" style="background: rgba(59, 130, 246, 0.1); color: var(--info);">Primary</span></div>
+                    <div class="node-info-row">
+                        <span>Total Requests Received:</span>
+                        <span id="origin-reqs">-</span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Network Latency:</span>
+                        <span style="color: var(--danger)">200 ms (Simulated)</span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Bytes Transferred:</span>
+                        <span id="origin-bytes">-</span>
+                    </div>
+                </div>
+
+                <!-- Load Balancer Details -->
+                <div class="card">
+                    <div class="card-title">Load Balancer <span class="badge" style="background: rgba(167, 139, 250, 0.1); color: #c084fc;">Gateway</span></div>
+                    <div class="node-info-row">
+                        <span>Active Strategy:</span>
+                        <span id="lb-strategy" style="text-transform: uppercase;">-</span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Total Requests Routed:</span>
+                        <span id="lb-reqs">-</span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Routed to Edge 1:</span>
+                        <span id="lb-route-edge1">-</span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Routed to Edge 2:</span>
+                        <span id="lb-route-edge2">-</span>
+                    </div>
+                </div>
+
+                <!-- Edge Server 1 Details -->
+                <div class="card">
+                    <div class="card-title">Edge Cache Server 1 <span class="badge hit">Edge 1</span></div>
+                    <div class="node-info-row">
+                        <span>Eviction Algorithm:</span>
+                        <span id="edge1-policy" style="text-transform: uppercase;">-</span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Hits / Misses:</span>
+                        <span><span id="edge1-hits" style="color:var(--success)">-</span> / <span id="edge1-misses" style="color:var(--warning)">-</span></span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Active Connections:</span>
+                        <span id="edge1-active">-</span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Evictions:</span>
+                        <span id="edge1-evictions">-</span>
+                    </div>
+
+                    <div class="cache-items-container">
+                        <div class="cache-title">Local Cache Store</div>
+                        <ul class="cache-list" id="edge1-cache-list">
+                            <li class="cache-item" style="color: var(--text-secondary)">Empty</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Edge Server 2 Details -->
+                <div class="card">
+                    <div class="card-title">Edge Cache Server 2 <span class="badge hit">Edge 2</span></div>
+                    <div class="node-info-row">
+                        <span>Eviction Algorithm:</span>
+                        <span id="edge2-policy" style="text-transform: uppercase;">-</span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Hits / Misses:</span>
+                        <span><span id="edge2-hits" style="color:var(--success)">-</span> / <span id="edge2-misses" style="color:var(--warning)">-</span></span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Active Connections:</span>
+                        <span id="edge2-active">-</span>
+                    </div>
+                    <div class="node-info-row">
+                        <span>Evictions:</span>
+                        <span id="edge2-evictions">-</span>
+                    </div>
+
+                    <div class="cache-items-container">
+                        <div class="cache-title">Local Cache Store</div>
+                        <ul class="cache-list" id="edge2-cache-list">
+                            <li class="cache-item" style="color: var(--text-secondary)">Empty</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Update DOM status elements
+        function updateServerStatus(id, online) {
+            const el = document.getElementById(id);
+            if (online) {
+                el.classList.remove('offline');
+                el.classList.add('online');
+            } else {
+                el.classList.remove('online');
+                el.classList.add('offline');
+            }
+        }
+
+        // Formats bytes
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            if (!bytes) return '-';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Main polling function
+        async function fetchSystemStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const data = await response.json();
+
+                // 1. Update Server Status Indicators
+                updateServerStatus('dot-origin', data.origin !== null);
+                updateServerStatus('dot-lb', data.load_balancer !== null);
+                updateServerStatus('dot-edge1', data.edge1 !== null);
+                updateServerStatus('dot-edge2', data.edge2 !== null);
+
+                // 2. Aggregate cache hits/misses for client metrics card
+                let totalHits = 0;
+                let totalMisses = 0;
+                let totalReqs = 0;
+
+                if (data.edge1) {
+                    totalHits += data.edge1.hits || 0;
+                    totalMisses += data.edge1.misses || 0;
+                }
+                if (data.edge2) {
+                    totalHits += data.edge2.hits || 0;
+                    totalMisses += data.edge2.misses || 0;
+                }
+                totalReqs = totalHits + totalMisses;
+                const hitRatio = totalReqs > 0 ? ((totalHits / totalReqs) * 100).toFixed(1) : "0.0";
+
+                document.getElementById('metric-total-requests').innerText = totalReqs;
+                document.getElementById('metric-hit-ratio').innerText = hitRatio + "%";
+                document.getElementById('metric-hits').innerText = totalHits;
+                document.getElementById('metric-misses').innerText = totalMisses;
+
+                // 3. Origin Server Card
+                if (data.origin) {
+                    document.getElementById('origin-reqs').innerText = data.origin.total_requests || 0;
+                    document.getElementById('origin-bytes').innerText = formatBytes(data.origin.bytes_sent);
+                } else {
+                    document.getElementById('origin-reqs').innerText = "Offline";
+                    document.getElementById('origin-bytes').innerText = "Offline";
+                }
+
+                // 4. Load Balancer Card
+                if (data.load_balancer) {
+                    document.getElementById('lb-strategy').innerText = data.load_balancer.strategy.replace('_', ' ');
+                    document.getElementById('lb-reqs').innerText = data.load_balancer.total_requests || 0;
+                    
+                    const edgesList = data.load_balancer.edges || [];
+                    document.getElementById('lb-route-edge1').innerText = data.load_balancer.routed_counts[edgesList[0]] || 0;
+                    document.getElementById('lb-route-edge2').innerText = data.load_balancer.routed_counts[edgesList[1]] || 0;
+                } else {
+                    document.getElementById('lb-strategy').innerText = "Offline";
+                    document.getElementById('lb-reqs').innerText = "Offline";
+                    document.getElementById('lb-route-edge1').innerText = "-";
+                    document.getElementById('lb-route-edge2').innerText = "-";
+                }
+
+                // 5. Edge Server 1 Card
+                if (data.edge1) {
+                    document.getElementById('edge1-policy').innerText = data.edge1.policy;
+                    document.getElementById('edge1-hits').innerText = data.edge1.hits || 0;
+                    document.getElementById('edge1-misses').innerText = data.edge1.misses || 0;
+                    document.getElementById('edge1-active').innerText = data.edge1.active_requests || 0;
+                    document.getElementById('edge1-evictions').innerText = data.edge1.evictions || 0;
+                    
+                    // Render cache elements
+                    const cacheList = document.getElementById('edge1-cache-list');
+                    cacheList.innerHTML = '';
+                    const keys = data.edge1.cache_state.keys || [];
+                    if (keys.length === 0) {
+                        cacheList.innerHTML = '<li class="cache-item" style="color: var(--text-secondary)">Empty</li>';
+                    } else {
+                        keys.forEach(k => {
+                            let detail = '';
+                            if (data.edge1.policy === 'popularity') {
+                                const count = data.edge1.cache_state.frequencies[k] || 0;
+                                detail = `<span class="badge" style="color: var(--info)">Reqs: ${count}</span>`;
+                            }
+                            cacheList.innerHTML += `<li class="cache-item"><span>${k}</span> ${detail}</li>`;
+                        });
+                    }
+                } else {
+                    document.getElementById('edge1-policy').innerText = "Offline";
+                    document.getElementById('edge1-hits').innerText = "-";
+                    document.getElementById('edge1-misses').innerText = "-";
+                    document.getElementById('edge1-active').innerText = "-";
+                    document.getElementById('edge1-evictions').innerText = "-";
+                    document.getElementById('edge1-cache-list').innerHTML = '<li class="cache-item" style="color: var(--danger)">Server Offline</li>';
+                }
+
+                // 6. Edge Server 2 Card
+                if (data.edge2) {
+                    document.getElementById('edge2-policy').innerText = data.edge2.policy;
+                    document.getElementById('edge2-hits').innerText = data.edge2.hits || 0;
+                    document.getElementById('edge2-misses').innerText = data.edge2.misses || 0;
+                    document.getElementById('edge2-active').innerText = data.edge2.active_requests || 0;
+                    document.getElementById('edge2-evictions').innerText = data.edge2.evictions || 0;
+                    
+                    // Render cache elements
+                    const cacheList = document.getElementById('edge2-cache-list');
+                    cacheList.innerHTML = '';
+                    const keys = data.edge2.cache_state.keys || [];
+                    if (keys.length === 0) {
+                        cacheList.innerHTML = '<li class="cache-item" style="color: var(--text-secondary)">Empty</li>';
+                    } else {
+                        keys.forEach(k => {
+                            let detail = '';
+                            if (data.edge2.policy === 'popularity') {
+                                const count = data.edge2.cache_state.frequencies[k] || 0;
+                                detail = `<span class="badge" style="color: var(--info)">Reqs: ${count}</span>`;
+                            }
+                            cacheList.innerHTML += `<li class="cache-item"><span>${k}</span> ${detail}</li>`;
+                        });
+                    }
+                } else {
+                    document.getElementById('edge2-policy').innerText = "Offline";
+                    document.getElementById('edge2-hits').innerText = "-";
+                    document.getElementById('edge2-misses').innerText = "-";
+                    document.getElementById('edge2-active').innerText = "-";
+                    document.getElementById('edge2-evictions').innerText = "-";
+                    document.getElementById('edge2-cache-list').innerHTML = '<li class="cache-item" style="color: var(--danger)">Server Offline</li>';
+                }
+
+            } catch (err) {
+                console.error("[Dashboard Warning] Error polling API stats:", err);
+            }
+        }
+
+        // Apply dynamic configurations from UI to servers
+        document.getElementById('save-config-btn').addEventListener('click', async () => {
+            const policy = document.getElementById('policy-select').value;
+            const capacity = parseInt(document.getElementById('capacity-input').value) || 2;
+            const strategy = document.getElementById('strategy-select').value;
+
+            try {
+                const response = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ policy, capacity, strategy })
+                });
+                
+                const res = await response.json();
+                if (response.ok) {
+                    alert("Configuration applied successfully!");
+                    fetchSystemStats(); // fetch immediately
+                } else {
+                    alert("Error: " + res.message);
+                }
+            } catch (err) {
+                alert("Failed to apply configuration. Make sure dashboard, load balancer, and edges are running.");
+            }
+        });
+
+        // Trigger simulation traffic from UI
+        document.getElementById('trigger-traffic-btn').addEventListener('click', async () => {
+            try {
+                const response = await fetch('/api/traffic', { method: 'POST' });
+                if (response.ok) {
+                    // Visual feedback
+                    const btn = document.getElementById('trigger-traffic-btn');
+                    const origText = btn.innerText;
+                    btn.innerText = "Simulating...";
+                    btn.disabled = true;
+                    setTimeout(() => {
+                        btn.innerText = origText;
+                        btn.disabled = false;
+                    }, 2000);
+                }
+            } catch (err) {
+                alert("Failed to trigger traffic simulation.");
+            }
+        });
+
+        // Reset stats from UI
+        document.getElementById('reset-stats-btn').addEventListener('click', async () => {
+            try {
+                const response = await fetch('/api/reset', { method: 'POST' });
+                if (response.ok) {
+                    fetchSystemStats();
+                }
+            } catch (err) {
+                alert("Failed to reset metrics.");
+            }
+        });
+
+        // Poll stats every 1 second
+        setInterval(fetchSystemStats, 1000);
+        // Initial fetch
+        fetchSystemStats();
+    </script>
+</body>
+</html>
